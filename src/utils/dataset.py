@@ -14,9 +14,9 @@ class BilingualData(Dataset):
         self.seq_len = seq_len
 
         #Initialise start of token, end of token and pading
-        self.sos_token = torch.Tensor(tokenizer_src.token_to_id("[SOS]"), dtype = torch.int64)
-        self.eos_token = torch.Tensor(tokenizer_src.token_to_id("[EOS]"), dtype = torch.int64)
-        self.pad_token = torch.Tensor(tokenizer_src.token_to_id("[PAD]"), dtype = torch.int64)
+        self.sos_token = torch.tensor([tokenizer_src.token_to_id("[SOS]")], dtype = torch.int64)
+        self.eos_token = torch.tensor([tokenizer_src.token_to_id("[EOS]")], dtype = torch.int64)
+        self.pad_token = torch.tensor([tokenizer_src.token_to_id("[PAD]")], dtype = torch.int64)
 
     def __len__(self):
         return len(self.ds)
@@ -36,7 +36,7 @@ class BilingualData(Dataset):
         enc_num_padding_tokens = self.seq_len - len(enc_input_tokens) - 2
         dec_num_padding_tokens = self.seq_len - len(dec_input_tokens) - 1
 
-        if enc_num_padding_tokens < 0 or dec_input_tokens < 0:
+        if enc_num_padding_tokens < 0 or dec_num_padding_tokens < 0:
             raise ValueError("Sentence is too long")
         
         #Let's buld tensors for input of encoder, output from decoder and target

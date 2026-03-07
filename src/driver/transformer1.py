@@ -275,14 +275,9 @@ def build_transformer(src_vocab_size: int, tgt_vocab_size: int, src_seq_len: int
     src_emb = WordEmbeddings(d_model, src_vocab_size)
     tgt_emb = WordEmbeddings(d_model, tgt_vocab_size)
 
-    # print(f"Successfully created the word embeddings for src_vocab and tgt_vocab of shape!")
-    # print(f"The parameters and their shapes are {src_emb.parameters()}")
-
     #Create positional encodings to the word embeddings
     src_pos = PostionalEncoding(d_model, src_seq_len, dropout)
     tgt_pos = PostionalEncoding(d_model, tgt_seq_len, dropout)
-
-    # print(f"Successfully created positional encodings of shape {src_pos.shape} for source positional encoding and {tgt_pos.shape} for target positional encoding")
 
     #Create encoders and store them as encoder blocks (nn.Modules)
     encoder_blocks = []

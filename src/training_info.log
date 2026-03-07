@@ -1,0 +1,12 @@
+2026-03-07 09:59:17,662 - root - INFO - The availablility of cuda gup is:True and it's version is 12.8
+2026-03-07 09:59:17,663 - root - INFO - The device in use is: cuda
+2026-03-07 09:59:31,223 - root - INFO - Collected the training dataloader, validation dataloader along with the source tokenizer and the target tokenizer!
+2026-03-07 09:59:33,187 - root - INFO - Model loaded to cuda!
+2026-03-07 10:10:39,036 - root - INFO - The availablility of cuda gup is:True and it's version is 12.8
+2026-03-07 10:10:39,037 - root - INFO - The device in use is: cuda
+2026-03-07 10:10:46,932 - root - INFO - Collected the training dataloader, validation dataloader along with the source tokenizer and the target tokenizer!
+2026-03-07 10:10:48,044 - root - INFO - Model loaded to cuda!
+2026-03-07 10:13:28,449 - root - INFO - The availablility of cuda gup is:True and it's version is 12.8
+2026-03-07 10:13:28,450 - root - INFO - The device in use is: cuda
+2026-03-07 10:13:36,204 - root - INFO - Collected the training dataloader, validation dataloader along with the source tokenizer and the target tokenizer!
+2026-03-07 10:13:37,305 - root - INFO - Model loaded to cuda!

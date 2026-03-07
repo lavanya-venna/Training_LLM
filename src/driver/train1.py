@@ -10,13 +10,14 @@ from tokenizers.trainers import WordLevelTrainer
 from tokenizers.pre_tokenizers import Whitespace
 
 from pathlib import Path
-from utils import BilingualData, causal_mask
+from utils.dataset import BilingualData, causal_mask
 from driver import build_transformer
-from torch.utils.tensorboard.writer import SummaryWriter
-from src.config.config import get_config, get_weigts_file_path
+# from torch.utils.tensorboard.writer import SummaryWriter
+from config import get_config, get_weigts_file_path
 from tqdm import tqdm
 import torchmetrics
 import logging
+import wandb
 
 def greedy_decode(model, source, source_mask, tokenizer_src, tokenizer_tgt, max_len, device):
     sos_idx = tokenizer_tgt.token_to_id('[SOS]')
@@ -50,7 +51,7 @@ def greedy_decode(model, source, source_mask, tokenizer_src, tokenizer_tgt, max_
 
     return decoder_input.squeeze(0) #To remove the batch_size 
 
-def run_validation(model, validation_ds, tokenizer_src, tokenizer_tgt, max_len, device, print_msg, global_state, writer, num_examples = 2, is_val= False):
+def run_validation(model, validation_ds, tokenizer_src, tokenizer_tgt, max_len, device, print_msg, epoch, writer=None, num_examples = 2, is_val= False):
     model.eval() #Tell pytorch we are going to evaluate the model
     count = 0
 
@@ -95,21 +96,23 @@ def run_validation(model, validation_ds, tokenizer_src, tokenizer_tgt, max_len, 
             #Evaluating char level
             metric = torchmetrics.CharErrorRate()
             cer = metric(predicted, expected)
-            writer.add_scalar('validation cer', cer, global_state)
-            writer.flush()
+            wandb.log({"val_char_error_rate":cer, "global_step":epoch})
+            # writer.add_scalar('validation cer', cer, global_state)
+            # writer.flush()
 
             #Evaluating Word level
             metric = torchmetrics.WordErrorRate()
             wer = metric(predicted, expected)
-            writer.add_scalar('Validation wer', wer, global_state)
-            writer.flush()
+            # writer.add_scalar('Validation wer', wer, global_state)
+            # writer.flush()
+            wandb.log({"val_word_error_rate":wer, "global_step":epoch})
 
             #Evaluating using BLEU
             metric = torchmetrics.BLEUScore()
             ber = metric(predicted, expected)
-            writer.add_scalar('Validation BLUE', ber, global_state)
-            writer.flush()
-
+            # writer.add_scalar('Validation BLUE', ber, global_state)
+            # writer.flush()
+            wandb.log({"val_blue_score":ber, "global_step":epoch})
 
 def get_all_sentences(ds, lang):
     for item in ds:
@@ -208,12 +211,26 @@ def train_model(config:dict) -> None:
 
     #Get the data
     train_dataloader, val_dataloader, src_tokenizer, tgt_tokenizer = get_ds(config)
+    logging.info(f"Collected the training dataloader, validation dataloader along with the source tokenizer and the target tokenizer!")
 
     #Get model
     model = get_model(config, src_tokenizer.get_vocab_size(), tgt_tokenizer.get_vocab_size()).to(device)
+    logging.info(f"Model loaded to {device}!")
 
     #TensorBoard
-    writer = SummaryWriter(config['experiment_name'])
+    # writer = SummaryWriter(config['experiment_name'])
+
+    #wandb initialization
+    wandb.init(
+        entity="lavanya-venna-tih",
+        project="transformer-translation",
+        config={
+            "learning_rate":config['lr'],
+            "architecture":"Transformer",
+            "dataset": "opus_books",
+            "epochs": config['num_epochs'] 
+        }
+    )
 
     #Create optimizer
     optimizer = torch.optim.Adam(model.parameters(), lr = config['lr'], eps=1e-9)
@@ -224,8 +241,8 @@ def train_model(config:dict) -> None:
     #Load the model
     if config['preload']:
         model_filename = Path(get_weigts_file_path(config, config['preload']))
-        print(f"The path exists: {model_filename.exists()}")
-        print(f"Preloading model {model_filename}")
+        model_filename.mkdir(parents=True, exist_ok=True) #parents=True argument tells the mkdir() method to create any intermediate parent directories that do not already exist
+        logging.info(f"Loading pretrained model from {model_filename}")
         state = torch.load(model_filename)
         initial_epoch = state['epoch'] + 1
         optimizer.load_state_dict(state['optimizer-state-dict'])
@@ -249,7 +266,7 @@ def train_model(config:dict) -> None:
 
             # print(f"The shape of the input to the encode method is: {encoder_input.shape}")
 
-            #Encode the input using the encoder of the model\
+            #Encode the input using the encoder of the model
             encoded_output = model.encode(encoder_input, encoder_mask)
 
             #Decode the encoded value
@@ -267,8 +284,10 @@ def train_model(config:dict) -> None:
             batch_iterator.set_postfix({f"loss": f"{loss.item():6.3f}"})
 
             #Log the loss
-            writer.add_scalar('train = loss', loss.item(), global_step)
-            writer.flush()
+            # writer.add_scalar('train = loss', loss.item(), global_step)
+            # writer.flush()
+
+            wandb.log({"train_loss": loss.item()})
 
             loss.backward()
 
@@ -280,11 +299,12 @@ def train_model(config:dict) -> None:
             global_step += 1
 
         #Validation loop to check how the model is evolving while training
-        run_validation(model, val_dataloader, src_tokenizer, tgt_tokenizer, config['seq-len'], device, lambda msg: batch_iterator.write(msg), global_step, writer, True)
+        run_validation(model, val_dataloader, src_tokenizer, tgt_tokenizer, config['seq-len'], device, lambda msg: batch_iterator.write(msg), epoch, is_val=True)
         torch.cuda.empty_cache()
 
         # Save the model at the end of every epoch
-        model_filename = get_weigts_file_path(config, f'{epoch:02d}')
+        model_filename = Path(get_weigts_file_path(config, f'{epoch:02d}'))
+        model_filename.mkdir(parents=True, exist_ok=True)
         torch.save({
             'epoch': epoch,
             'model_state_dict': model.state_dict(),
